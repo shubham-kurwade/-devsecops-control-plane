@@ -10,11 +10,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Checkov IaC scan
-        uses: bridgecrewio/checkov-action@master
-        with:
-          directory: infra/terraform
-          output_format: json
-          soft_fail: true
+        run: |
+          python -m pip install -q checkov
+          checkov -d infra/terraform -o json --soft-fail > checkov.json || true
 
       - name: Bandit Python SAST
         run: |
@@ -27,4 +25,4 @@ jobs:
           name: security-reports
           path: |
             bandit.json
-            checkov_report*.json
+            checkov.json
