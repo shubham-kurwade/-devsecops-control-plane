@@ -63,3 +63,22 @@ def test_ingest_and_approve_flow(tmp_path, monkeypatch):
     approve_res = client.post(f"/findings/{finding_id}/approve")
     assert approve_res.status_code == 200
     assert approve_res.json()["status"] == "APPROVED"
+def test_duplicate_ingest_is_ignored(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "dedup_test.db")
+    client = TestClient(app)
+
+    payload = [
+        {
+            "scanner": "bandit",
+            "rule_id": "B105",
+            "severity": "MEDIUM",
+            "resource": "api/main.py:42",
+            "message": "Possible hardcoded password string detected",
+        }
+    ]
+    first = client.post("/findings/ingest", json=payload)
+    second = client.post("/findings/ingest", json=payload)
+
+    assert first.json() == {"inserted": 1}
+    assert second.json() == {"inserted": 0}
+    assert len(client.get("/findings").json()) == 1

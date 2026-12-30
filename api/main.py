@@ -39,7 +39,7 @@ def import_file(path: str = "reports/normalized.json") -> dict[str, int]:
     target = Path(path)
     if not target.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
-    data = json.loads(target.read_text(encoding="utf-8"))
+    data = json.loads(target.read_text(encoding="utf-8-sig"))
     if not isinstance(data, list):
         raise HTTPException(status_code=400, detail="Expected a JSON list")
     count = db.insert_findings(data)

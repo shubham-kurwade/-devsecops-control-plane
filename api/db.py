@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -12,12 +13,25 @@ def get_conn() -> sqlite3.Connection:
     return conn
 
 
+def _fingerprint(f: dict[str, Any]) -> str:
+    raw = "|".join(
+        [
+            str(f.get("scanner", "")).strip().lower(),
+            str(f.get("rule_id", "")).strip().upper(),
+            str(f.get("resource", "")).strip(),
+            str(f.get("message", "")).strip(),
+        ]
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
 def init_db() -> None:
     with get_conn() as conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS findings (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fingerprint TEXT UNIQUE,
                 scanner TEXT NOT NULL,
                 rule_id TEXT NOT NULL,
                 severity TEXT NOT NULL,
@@ -32,14 +46,18 @@ def init_db() -> None:
 
 def insert_findings(findings: list[dict[str, Any]]) -> int:
     init_db()
+    inserted = 0
     with get_conn() as conn:
         for f in findings:
-            conn.execute(
+            fp = _fingerprint(f)
+            cur = conn.execute(
                 """
-                INSERT INTO findings (scanner, rule_id, severity, resource, message, status)
-                VALUES (?, ?, ?, ?, ?, 'OPEN')
+                INSERT OR IGNORE INTO findings
+                    (fingerprint, scanner, rule_id, severity, resource, message, status)
+                VALUES (?, ?, ?, ?, ?, ?, 'OPEN')
                 """,
                 (
+                    fp,
                     f["scanner"],
                     f["rule_id"],
                     f["severity"],
@@ -47,8 +65,9 @@ def insert_findings(findings: list[dict[str, Any]]) -> int:
                     f["message"],
                 ),
             )
+            inserted += cur.rowcount
         conn.commit()
-    return len(findings)
+    return inserted
 
 
 def list_findings(status: str | None = None) -> list[dict[str, Any]]:

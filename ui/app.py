@@ -6,6 +6,25 @@ API_URL = "http://127.0.0.1:8000"
 st.set_page_config(page_title="DevSecOps Control Plane", layout="wide")
 st.title("DevSecOps Control Plane")
 
+with st.sidebar:
+    st.header("Actions")
+    import_path = st.text_input("JSON file path", value="reports/normalized.json")
+    if st.button("Import JSON into SQLite"):
+        try:
+            r = requests.post(
+                f"{API_URL}/findings/import-file",
+                params={"path": import_path},
+                timeout=5,
+            )
+            if r.status_code == 404:
+                st.warning(f"File not found: {import_path}")
+            else:
+                r.raise_for_status()
+                st.success(f"Imported: {r.json()}")
+                st.rerun()
+        except Exception as exc:
+            st.error(f"Import failed: {exc}")
+
 status_filter = st.selectbox("Filter by status", ["ALL", "OPEN", "APPROVED", "REJECTED"])
 
 params = {} if status_filter == "ALL" else {"status": status_filter}
